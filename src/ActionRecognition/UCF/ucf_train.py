@@ -1,0 +1,206 @@
+import os
+import sys
+
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, project_root)
+
+import datetime
+import logging
+import torch
+import torch_npu
+
+from torch import nn
+import torch
+import torch_npu.nn.functional as F
+from torch.utils.data import DataLoader
+from torch.optim.lr_scheduler import MultiStepLR
+from torch.utils.tensorboard.writer import SummaryWriter
+import numpy as np
+import random
+
+from model import AR
+
+from calflops import calculate_flops
+from torchinfo import summary
+from utils.dataset import UCFDataset
+from utils.tools import print_args
+
+from ucf_test import test
+import ucf_option
+
+def train(logger, model, normal_loader, anomaly_loader, testloader, args, label2id, device):
+    now = datetime.datetime.now().strftime("%Y-%m-%d-%H-%M-%S")
+    checkpoint_path = os.path.join(args.checkpoint_path, f"{args.model_name}-UCFCrime-{now}")
+    # log_path = os.path.join(args.log_path, f"{args.model_name}-UCFCrime-{now}.log")
+    tensorboard_path = os.path.join(args.tensorboard_path, f"{args.model_name}-UCFCrime-{now}/")
+    if tensorboard_path:
+        os.makedirs(tensorboard_path, exist_ok=True)
+    if checkpoint_path:
+        os.makedirs(checkpoint_path, exist_ok=True)
+    writer = SummaryWriter(log_dir=tensorboard_path)
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.wd)
+    scheduler = MultiStepLR(optimizer, args.scheduler_milestones, args.scheduler_rate)
+    acc_best = 0
+    best_index = {'acc_best':0, 'epoch':-1, 'step':-1}
+    epoch = 0
+
+    global_step = 0
+    for e in range(args.max_epoch):
+        model.train()
+        normal_iter = iter(normal_loader)
+        anomaly_iter = iter(anomaly_loader)
+        for i in range(min(len(normal_loader), len(anomaly_loader))):
+            global_step += 1
+            normal_features, normal_label, normal_lengths = next(normal_iter)
+            anomaly_features, anomaly_label, anomaly_lengths = next(anomaly_iter)
+
+            visual_features = torch.cat([normal_features, anomaly_features], dim=0).to(device)
+            labels = list(normal_label) + list(anomaly_label)
+
+            int_labels = [label2id[label] for label in labels]
+            int_labels = torch.tensor(int_labels, dtype=torch.long).to(device)
+
+            out = model(visual_features) 
+            loss = F.cross_entropy(out, int_labels)
+            
+            optimizer.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_norm)
+            optimizer.step()
+            step = i * normal_loader.batch_size * 2
+            if step % 1280 == 0 and step != 0:
+                max_grad = 0.0
+                for name, param in model.named_parameters():
+                    if param.grad is not None:
+                        current_max = param.grad.abs().max().item()
+                        if current_max > max_grad:
+                            max_grad = current_max
+
+                logger.info('epoch: %d | step: %d | loss: %.4f | max_grad: %.4f', e + 1, step, loss.item(), max_grad)
+                acc = test(model, testloader, label2id, device, logger)
+                
+                writer.add_scalar(scalar_value=loss.item(), global_step=global_step, tag='train/Loss')
+                writer.add_scalar(scalar_value=acc, global_step=global_step, tag='test/Video_ACC')
+
+                if acc > acc_best:
+                    acc_best = acc 
+                    best_index['acc_best'] = acc_best
+                    best_index['epoch'] = e
+                    best_index['step'] = step
+                    torch.save(model.state_dict(), checkpoint_path + '/checkpoint.pth')
+                
+        scheduler.step()        
+
+        checkpoint = torch.load(checkpoint_path + '/checkpoint.pth')
+        model.load_state_dict(checkpoint)
+
+    logger.info('best ap: %.4f, epoch: %d, step: %d', best_index["ap_best"], best_index["epoch"], best_index["step"])
+
+def setup_seed(seed):
+    torch.manual_seed(seed)
+    torch.npu.manual_seed_all(seed)
+    torch.npu.manual_seed(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def calculate_model_complexity(model, input_shape, device, logger):
+    logger.info("=" * 60)
+    logger.info("模型结构分析")
+    logger.info("=" * 60)
+
+    # 创建 dummy 输入
+    batch_size, seq_len, feat_dim = input_shape
+    dummy_visual = torch.randn(batch_size, seq_len, feat_dim).to(device)
+
+    # 为 torchinfo 和 calflops 包装模型，去掉字符串输入
+    
+
+    # 打印模型结构
+    # logger.info("模型结构:")
+    # summary_str = summary(
+    #     wrapped_model,
+    #     input_size=(batch_size, seq_len, feat_dim),
+    #     verbose=2,
+    #     depth=1,
+    #     col_names=["input_size", "output_size", "num_params", "kernel_size", "mult_adds"],
+    #     col_width=20,
+    #     row_settings=["var_names"]
+    # )
+    # logger.info(summary_str)
+
+    # 参数量统计
+    total_params = sum(p.numel() for p in model.parameters())
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+    logger.info(f"总参数量: {total_params:,}")
+    logger.info(f"可训练参数量: {trainable_params:,}")
+    logger.info(f"模型大小: {total_params * 4 / 1024 / 1024:.2f} MB (假设 float32 每参数4字节)")
+
+    # FLOPs 计算
+    flops = macs = flops_params = -1
+    flops, macs, flops_params = calculate_flops(model, input_shape, print_detailed=False, print_results=False)
+    logger.info("FLOPs 计算结果：")
+    logger.info(f"  FLOPs       : {flops} ")
+    logger.info(f"  MACs        : {macs}")
+    logger.info(f"  FLOPs params: {flops_params}")
+
+    # 显存占用（如果使用 CUDA）
+    max_memory = None
+    model.eval()
+    with torch.no_grad():
+        if torch.npu.is_available():
+            torch.npu.empty_cache()
+            torch.npu.reset_peak_memory_stats()
+
+        _ = model(dummy_visual)
+
+        if torch.npu.is_available():
+            max_memory = torch.npu.max_memory_allocated() / 1024 / 1024  # MB
+            logger.info(f"GPU 显存峰值使用: {max_memory:.2f} MB")
+
+    logger.info("=" * 60)
+
+    return total_params, trainable_params, flops, macs, flops_params, max_memory
+
+
+
+if __name__ == '__main__':
+    args = ucf_option.parser.parse_args()
+    device = "cuda:{0}".format(args.device) if torch.npu.is_available() else "cpu"
+    setup_seed(args.seed)
+
+    checkpoint_dir = os.path.dirname(args.checkpoint_path)
+    if checkpoint_dir:
+        os.makedirs(checkpoint_dir, exist_ok=True)
+    if args.log_path:
+        os.makedirs(args.log_path, exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', handlers=[logging.StreamHandler()])
+    logger = logging.getLogger(__name__)
+    print_args(args, logger)
+
+    label_map = dict({'Normal': 'normal', 'Abuse': 'abuse', 'Arrest': 'arrest', 'Arson': 'arson', 'Assault': 'assault', 
+                      'Burglary': 'burglary', 'Explosion': 'explosion', 'Fighting': 'fighting', 'RoadAccidents': 'roadAccidents', 
+                      'Robbery': 'robbery', 'Shooting': 'shooting', 'Shoplifting': 'shoplifting', 'Stealing': 'stealing', 
+                      'Vandalism': 'vandalism'})
+    label2id = {name: idx for idx, name in enumerate(k for k in label_map.keys())}
+
+    normal_dataset = UCFDataset(args.visual_length, args.train_list, False, label_map, True)
+    normal_loader = DataLoader(normal_dataset, batch_size=args.batch_size, shuffle=True, drop_last=True)
+    anomaly_dataset = UCFDataset(args.visual_length, args.train_list, False, label_map, False)
+    anomaly_loader = DataLoader(anomaly_dataset, batch_size=args.batch_size, shuffle=True, drop_last=True)
+
+    test_dataset = UCFDataset(args.visual_length, args.test_list, True, label_map)
+    test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
+
+    model = AR(args.visual_width, args.visual_length, args.nums_cls, args.visual_layers, args.visual_head)
+    model.to(device)
+
+    # 计算模型复杂度
+    input_shape = (1, args.visual_length, args.visual_width)
+    calculate_model_complexity(model, input_shape, device, logger)
+
+    train(logger, model, normal_loader, anomaly_loader, test_loader, args, label2id, device)

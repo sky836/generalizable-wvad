@@ -1,0 +1,13 @@
+Normal
+Assault
+Explosion
+Fighting
+Fire
+Normal
+Object_falling
+People_falling
+Robbery
+Shooting
+Traffic_accident
+Vandalism
+Water_incident
