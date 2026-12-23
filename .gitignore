@@ -13,3 +13,4 @@ __pycache__/
 /myTrain_logs/
 /kernel_meta/
 /src/MoME/
+*.sh
