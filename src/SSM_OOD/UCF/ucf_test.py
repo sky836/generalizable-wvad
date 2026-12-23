@@ -75,17 +75,17 @@ def test(model, testdataloader, maxlen, gt, device, logger):
     # os.makedirs(save_dir, exist_ok=True)
     # np.save(os.path.join(save_dir, 'pred.npy'), np.repeat(ap1, 16))
 
-    # 3. 计算固定 FPR 下的 TPR
-    # 获取所有可能的 fpr, tpr 序列
+    # 3. Compute TPR at fixed FPR values
+    # Get the FPR and TPR values along the ROC curve
     fpr_list, tpr_list, _ = roc_curve(gt, np.repeat(ap1, 16))
 
-    # 定义你关心的误报率阈值，例如 0.1%, 1%, 5%
+    # Specify target false positive rates, e.g., 0.1%, 1%, and 5%
     target_fprs = [0.001, 0.01, 0.05]
     tpr_at_fpr = []
 
     for target in target_fprs:
-        # 找到 fpr_list 中最接近 target 的位置对应的 tpr
-        # np.interp 是线性插值，比直接找索引更精确
+        # Look up the TPR near the target FPR
+        # Use linear interpolation for greater precision than nearest-neighbor lookup
         res_tpr = np.interp(target, fpr_list, tpr_list)
         tpr_at_fpr.append(res_tpr)
     

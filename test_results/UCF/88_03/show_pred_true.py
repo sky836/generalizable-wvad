@@ -20,7 +20,7 @@ def show(indexs, gt, pred1, pred2=None):
     plt.ylabel('Anomaly Score')
     plt.legend()
 
-    # 设置x轴的标签为 视频名-帧号
+    # Label the x-axis with video names and frame numbers
     xtick_stride = max((end - start) // 16, 1)
     plt.xticks(
         ticks=range(start, end, xtick_stride),
@@ -55,14 +55,14 @@ for idx, row in ucf_video_path_test.iterrows():
 
 processed_counts = [(x // 16)*16  for x in frame_counts]
 
-# 构造帧名字
+# Build frame names
 video_names = [path[0].split('/')[-1] for path in ucf_video_path_test.values]
 
-# 重复每个视频名 N 次（N = processed帧数）
+# Repeat each video name N times, once per processed frame
 video_frame_names = []
 for name, count in zip(video_names, processed_counts):
     for i in range(count):
-        video_frame_names.append(f"{name}-{i+1}")  # 从1开始编号
+        video_frame_names.append(f"{name}-{i+1}")  # Number frames starting at 1
 
 total_frames = len(gt)
 window_size = 16*100

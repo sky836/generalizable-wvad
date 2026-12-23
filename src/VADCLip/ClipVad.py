@@ -197,8 +197,8 @@ class CLIPVAD(nn.Module):
         text_tokens = torch.zeros(len(text), 77).to(self.device)
 
         for i in range(len(text)):
-            ind = torch.argmax(word_tokens[i], -1)  # [EOS] 的位置，最后一个有效token
-            text_embeddings[i, 0] = word_embedding[i, 0]  # 保留第一个token [SOS]
+            ind = torch.argmax(word_tokens[i], -1)  # Position of [EOS], the last valid token
+            text_embeddings[i, 0] = word_embedding[i, 0]  # Keep the first token [SOS]
             text_embeddings[i, self.prompt_prefix + 1: self.prompt_prefix + ind] = word_embedding[i, 1: ind]
             text_embeddings[i, self.prompt_prefix + ind + self.prompt_postfix] = word_embedding[i, ind]
             text_tokens[i, self.prompt_prefix + ind + self.prompt_postfix] = word_tokens[i, ind]
@@ -241,48 +241,48 @@ if __name__ == "__main__":
         print("torchinfo not found. Please install it with: pip install torchinfo")
         exit(1)
     
-    # 设置设备
+    # Select the device
     device = torch.device("npu:" if torch.npu.is_available() else "cpu")
     print(f"Using device: {device}")
     
-    # 模型参数配置
+    # Model configuration
     model_config = {
-        'num_class': 14,  # UCF-Crime数据集的类别数
-        'embed_dim': 512,  # CLIP的嵌入维度
-        'visual_length': 256,  # 视频帧序列长度
-        'visual_width': 512,  # 视觉特征维度
-        'visual_head': 1,  # 注意力头数
-        'visual_layers': 2,  # Transformer层数
-        'attn_window': 8,  # 注意力窗口大小
-        'prompt_prefix': 10,  # 提示前缀长度
-        'prompt_postfix': 10,  # 提示后缀长度
+        'num_class': 14,  # Number of UCF-Crime classes
+        'embed_dim': 512,  # CLIP embedding dimension
+        'visual_length': 256,  # Video sequence length in frames
+        'visual_width': 512,  # Visual feature dimension
+        'visual_head': 1,  # Number of attention heads
+        'visual_layers': 2,  # Number of Transformer layers
+        'attn_window': 8,  # Attention window size
+        'prompt_prefix': 10,  # Prompt prefix length
+        'prompt_postfix': 10,  # Prompt suffix length
         'device': device
     }
     
-    # 创建模型
+    # Create the model
     model = CLIPVAD(**model_config)
     model.to(device)
     
-    # 创建示例输入数据
+    # Create sample inputs
     batch_size = 2
     visual_input = torch.randn(batch_size, model_config['visual_length'], model_config['visual_width']).to(device)
     padding_mask = torch.zeros(batch_size, model_config['visual_length'], dtype=torch.bool).to(device)
-    text_input = ["normal video", "anomaly video"]  # 示例文本
-    lengths = torch.tensor([256, 200]).to(device)  # 示例序列长度
+    text_input = ["normal video", "anomaly video"]  # Sample text
+    lengths = torch.tensor([256, 200]).to(device)  # Example sequence length
     
     print("=" * 80)
     print("CLIPVAD Model Summary")
     print("=" * 80)
     
-    # 使用torchinfo输出模型结构信息
-    # 注意：torchinfo不能直接处理字符串输入，我们需要创建一个包装函数
+    # Summarize the model with torchinfo
+    # Use a wrapper because torchinfo cannot process strings directly
     class ModelWrapper(nn.Module):
         def __init__(self, model):
             super().__init__()
             self.model = model
             
         def forward(self, visual, padding_mask, lengths):
-            # 使用固定的文本输入进行测试
+            # Test with fixed text inputs
             text_input = ["normal video", "anomaly video"]
             return self.model(visual, padding_mask, text_input, lengths)
     
@@ -292,7 +292,7 @@ if __name__ == "__main__":
         wrapped_model,
         input_data=[visual_input, padding_mask, lengths],
         verbose=2,
-        depth=1,  # 控制显示的层数深度，1表示只显示顶层，2表示显示两层，以此类推
+        depth=1,  # Set the summary depth (1 for the top level, 2 for two levels, etc.)
         col_names=["input_size", "output_size", "num_params", "kernel_size", "mult_adds"],
         col_width=20,
         row_settings=["var_names"]

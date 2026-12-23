@@ -29,7 +29,7 @@ model = SparseMoE(d_model, num_experts, top_k, gate = Gate, capacity_factor=capa
 input_shape = 1, N, D
 input = torch.randn(1, N, D).to(device)
 
-# 参数量统计
+# Count parameters
 total_params = sum(p.numel() for p in model.parameters())
 trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
@@ -44,7 +44,7 @@ summary(
         depth=1
 )
 
-# FLOPs 计算
+# Compute FLOPs
 flops = macs = flops_params = -1
 flops, macs, flops_params = calculate_flops(model, input_shape, print_detailed=False, print_results=False)
 print("FLOPs 计算结果：")
@@ -53,7 +53,7 @@ print(f"  MACs        : {macs}")
 print(f"  FLOPs params: {flops_params}")
 
 
-# 显存占用（如果使用 CUDA）
+# GPU memory use when running on CUDA
 max_memory = None
 model.eval()
 with torch.no_grad():

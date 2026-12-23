@@ -11,18 +11,18 @@ from scipy import linalg
 
 def align_stats(source, target):
     """
-    将 source (Gen) 的均值和方差对齐到 target (Real)
+    Match the mean and variance of generated features to those of real features.
     """
-    # 1. 计算目标分布（真实特征）的统计量
+    # 1. Compute target statistics from real features
     target_mean = np.mean(target, axis=0)
     target_std = np.std(target, axis=0)
     
-    # 2. 计算源分布（生成特征）的统计量
+    # 2. Compute source statistics from generated features
     source_mean = np.mean(source, axis=0)
     source_std = np.std(source, axis=0)
     
-    # 3. 对齐操作：(source - source_mean) / source_std * target_std + target_mean
-    # 防止除以 0
+    # 3. Align features: (source - source_mean) / source_std * target_std + target_mean
+    # Avoid division by zero
     aligned = (source - source_mean) / (source_std + 1e-6) * target_std + target_mean
     return aligned
 
@@ -37,24 +37,24 @@ def minmax(gen, real):
 
 def calculate_fid(act1, act2):
     """
-    计算两个特征集合之间的 Fréchet Inception Distance
+    Compute the Fréchet Inception Distance between two feature sets.
     """
-    # 计算均值和协方差
+    # Compute means and covariances
     mu1, sigma1 = act1.mean(axis=0), np.cov(act1, rowvar=False)
     mu2, sigma2 = act2.mean(axis=0), np.cov(act2, rowvar=False)
     
-    # 均值差的平方和
+    # Squared Euclidean distance between the means
     diff = mu1 - mu2
     ssdiff = diff.dot(diff)
     
-    # 计算协方差矩阵乘积的平方根
+    # Compute the matrix square root of the covariance product
     covmean, _ = linalg.sqrtm(sigma1.dot(sigma2), disp=False)
     
-    # 处理数值不稳定性导致的虚数
+    # Handle imaginary components caused by numerical error
     if np.iscomplexobj(covmean):
         covmean = covmean.real
         
-    # FID 公式: ||mu1 - mu2||^2 + Tr(sigma1 + sigma2 - 2*sqrt(sigma1*sigma2))
+    # FID: squared distance between means plus Tr(sigma1 + sigma2 - 2*sqrt(sigma1*sigma2))
     fid = ssdiff + np.trace(sigma1 + sigma2 - 2.0 * covmean)
     return fid
 
@@ -96,7 +96,7 @@ def load_from_csv_by_label(csv_path, target_labels, max_samples_per_label=200, s
             print(f"Warning: Label '{label}' not found in CSV.")
             continue
             
-        # 随机抽取
+        # Sample at random
         num_to_sample = min(len(subset), max_samples_per_label)
         sampled_subset = subset.sample(n=num_to_sample, random_state=42)
         
@@ -199,7 +199,7 @@ for key in keys:
     indices[key] = (curr, curr + n)
     curr += n
 
-# 拼接所有特征
+# Concatenate all features
 all_feats = []
 all_labels = []
 
@@ -209,7 +209,7 @@ for key, feat in processed_data.items():
 
 all_feats = np.concatenate(all_feats, axis=0)
 
-# PCA 预降维（可选但强烈推荐）
+# Optionally reduce dimensionality with PCA first (recommended)
 if all_feats.shape[1] > 50:
     all_feats = PCA(n_components=50, random_state=42).fit_transform(all_feats)
 
@@ -222,7 +222,7 @@ tsne = TSNE(
 )
 all_embedded = tsne.fit_transform(all_feats)
 
-# 颜色与 marker
+# Colors and markers
 color_map = {
     'Real normal': '#1f77b4',
     'Real anomaly': '#d62728',
@@ -252,26 +252,26 @@ plt.axis('off')
 plt.tight_layout()
 plt.savefig("tsne_all_features.png", dpi=300)
 
-# 2. 开始绘图与 FID 计算
+# 2. Plot the results and compute FID
 fig, axes = plt.subplots(2, 3, figsize=(18, 12))
 axes = axes.flatten()
 
 for i, (key1, key2) in enumerate(combinations):
     ax = axes[i]
     
-    # 直接获取之前算好的 t-SNE 坐标，无需重新计算
+    # Reuse the precomputed t-SNE coordinates
     idx1_s, idx1_e = indices[key1]
     idx2_s, idx2_e = indices[key2]
     
     emb1 = all_embedded[idx1_s:idx1_e]
     emb2 = all_embedded[idx2_s:idx2_e]
     
-    # 计算 FID 仍然需要原始特征
+    # Compute FID from the original features
     fid_score = calculate_fid(processed_data[key1], processed_data[key2])
 
     print(f'{key1} and {key2} fid:{fid_score}')
     
-    # 绘图
+    # Plot the results
     ax.scatter(emb1[:, 0], emb1[:, 1], label=key1, alpha=0.5, s=10, c=color_map[key1])
     ax.scatter(emb2[:, 0], emb2[:, 1], label=key2, alpha=0.5, s=10, c=color_map[key2])
     

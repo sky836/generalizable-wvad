@@ -111,7 +111,7 @@ class XDDataset2(data.Dataset):
         # self.label_map = label_map
         self.normal = normal
 
-        # 设定音频特征的根目录
+        # Set the audio feature root directory
         # sub_dir = 'test' if test_mode else 'train'
         # self.audio_root = f'/home/ma-user/work/datasets/XD_Violence/audio/vggish-features/{sub_dir}'
 
@@ -125,7 +125,7 @@ class XDDataset2(data.Dataset):
         #     self.df = self.df.iloc[1::5]
         #     self.df = self.df.reset_index()
         
-        # # ========== 1️⃣ 加载异常事件统计 ==========
+        # # ========== 1. Load anomaly event counts ==========
         # self.event_count_map = {}
         # event_file = 'list/XD/annotations_multiclasses.txt'
         # if event_file is not None:
@@ -135,14 +135,14 @@ class XDDataset2(data.Dataset):
         #             if not line:
         #                 continue
         #             parts = line.split()
-        #             video_name = parts[0]  # ✅ 第一个空格前的字符串就是视频名
+        #             video_name = parts[0]  # The first field is the video name
 
-        #             # 从 label_map 中排除 'A'，其余都是异常类别
+        #             # Exclude normal class A from label_map to obtain the anomaly classes
         #             abnormal_tags = [k for k in label_map.keys() if k != 'A']
 
-        #             # 统计该行中出现了多少个异常类别（即多少个事件）
+        #             # Count the anomaly class entries in this row as events
         #             event_count = sum(
-        #                 1 for x in parts[1:]  # 跳过视频名本身
+        #                 1 for x in parts[1:]  # Skip the video name
         #                 if any(x.startswith(tag) for tag in abnormal_tags)
         #             )
 
@@ -154,8 +154,8 @@ class XDDataset2(data.Dataset):
     def __getitem__(self, index):
         visual_path = self.df.loc[index]['path']
         clip_feature = np.load(visual_path, mmap_mode='r')
-        # # 逻辑：获取文件名 -> 去掉最后的 __0.npy -> 拼接 __vggish.npy
-        # v_file_name = os.path.basename(visual_path) # 例如: ...__label_A__0.npy
+        # # Replace the __0.npy filename suffix with __vggish.npy
+        # v_file_name = os.path.basename(visual_path) # Example: ...__label_A__0.npy
         # audio_file_name = re.sub(r'__\d+\.npy$', '__vggish.npy', v_file_name)
         # audio_path = os.path.join(self.audio_root, audio_file_name)
         # audio_feature = np.load(audio_path, mmap_mode='r')
@@ -310,14 +310,14 @@ class UBDataset(data.Dataset):
         # path = self.df.loc[index]['path'].replace('UCFClipFeatures/UCFClipFeatures', 'AugFeatures')
         # os.makedirs(os.path.dirname(path), exist_ok=True)
 
-        # UBNormal训练集可以获取帧级标签
+        # Frame labels are available for the UBnormal training set
         # if self.test_mode == False:
         #     name = self.df.loc[index]['label']
         #     root_path = '/home/ma-user/work/datasets/UBNormal/ubnormal'
         #     scene_name = re.search(r'scene_(\d+)', name)
         #     num = scene_name.group(1)
         #     scene_name = f"Scene{num}"
-        #     gt_vec = np.zeros(lens).astype(np.float32)  # 训练集帧级标签
+        #     gt_vec = np.zeros(lens).astype(np.float32)  # Training frame labels
 
         #     label = name.split('_')[0]
         #     if label != 'normal':
@@ -326,9 +326,9 @@ class UBDataset(data.Dataset):
         #             for line in f:
         #                 items = line.strip().split(',')
                         
-        #                 obj_id = int(float(items[0]))    # 用不到
-        #                 begin  = int(float(items[1]))    # 开始帧
-        #                 end    = int(float(items[2]))    # 结束帧
+        #                 obj_id = int(float(items[0]))    # Unused
+        #                 begin  = int(float(items[1]))    # Start frame
+        #                 end    = int(float(items[2]))    # End frame
 
         #                 if begin >= 0 and end > begin and end <= lens:
         #                     gt_vec[begin:end] = 1.0

@@ -19,25 +19,25 @@ class CycleFC_NPU(nn.Module):
         self.out_channels = out_channels
         self.kernel_size = kernel_size 
         
-        # 核心投影层：使用 1x1 卷积，NPU 支持极好
+        # Use an NPU-friendly 1x1 convolution for the projection
         self.gc = nn.Conv2d(in_channels, out_channels, kernel_size=1, bias=bias)
         
-        # 预计算起始偏移
+        # Precompute the starting offset
         self.k_h, self.k_w = kernel_size
         self.start_idx = (self.k_h * self.k_w) // 2
 
     def forward(self, x: Tensor) -> Tensor:
         B, C, H, W = x.size()
         
-        # 模拟 CycleFC 的分通道循环位移逻辑
+        # Simulate the channel-wise cyclic shifts in CycleFC
         xs = torch.chunk(x, self.in_channels, dim=1)
         x_shifted = []
         
         for i, segment in enumerate(xs):
-            if self.k_h == 1: # 水平位移 (如 kernel_size 为 (1, K))
+            if self.k_h == 1: # Horizontal shift for kernel_size (1, K)
                 shift = (i + self.start_idx) % self.k_w - (self.k_w // 2)
                 x_shifted.append(torch.roll(segment, shifts=shift, dims=3))
-            else: # 垂直位移 (如 kernel_size 为 (K, 1))
+            else: # Vertical shift for kernel_size (K, 1)
                 shift = (i + self.start_idx) % self.k_h - (self.k_h // 2)
                 x_shifted.append(torch.roll(segment, shifts=shift, dims=2))
         
@@ -169,13 +169,13 @@ class CycleMixer(nn.Module):
 class MIL_loss(torch.nn.Module):
     def __init__(self):
         super(MIL_loss, self).__init__()
-        self.criterion = torch.nn.BCELoss() #计算目标值和预测值之间的二进制交叉熵损失函数
+        self.criterion = torch.nn.BCELoss() #Compute binary cross-entropy between targets and predictions
 
     def forward(self, score_normal, score_abnormal, nlabel, alabel):
         label = torch.cat((nlabel, alabel), 0) #[2batch_size]
         score = torch.cat((score_normal, score_abnormal), 0) #[2batch_size,1,1]
         score = score.squeeze() #[2batch_size]
-        label = label.to(score.device) #复制到GPU中
+        label = label.to(score.device) #Copy to the GPU
         loss_mil = self.criterion(score, label)  # BCE loss in the score space
         return loss_mil
 

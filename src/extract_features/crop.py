@@ -33,20 +33,20 @@ def load_frame(frame_file):
     return data
 
 def oversample_data(data): # (39, 16, 224, 224, 2)  # 10 crop 
-    # 5 个来自原始图像数据的切片（data_1 到 data_5）。5 个来自翻转图像数据的切片（data_f_1 到 data_f_5）。
-    data_flip = np.array(data[:,:,:,::-1,:])  # 对图像进行水平翻转
+    # Take five crops from the original image (data_1 to data_5) and five from its mirror (data_f_1 to data_f_5).
+    data_flip = np.array(data[:,:,:,::-1,:])  # Flip the image horizontally
 
-    data_1 = np.array(data[:, :, :224, :224, :])  # 对图像进行切片
-    data_2 = np.array(data[:, :, :224, -224:, :])  # 对图像进行切片
-    data_3 = np.array(data[:, :, 16:240, 58:282, :])  # 对图像进行切片
-    data_4 = np.array(data[:, :, -224:, :224, :])  # 对图像进行切片
-    data_5 = np.array(data[:, :, -224:, -224:, :])  # 对图像进行切片
+    data_1 = np.array(data[:, :, :224, :224, :])  # Crop the original image
+    data_2 = np.array(data[:, :, :224, -224:, :])  # Crop the original image
+    data_3 = np.array(data[:, :, 16:240, 58:282, :])  # Crop the original image
+    data_4 = np.array(data[:, :, -224:, :224, :])  # Crop the original image
+    data_5 = np.array(data[:, :, -224:, -224:, :])  # Crop the original image
 
-    data_f_1 = np.array(data_flip[:, :, :224, :224, :])  # 对已翻转的图像数据进行切片
-    data_f_2 = np.array(data_flip[:, :, :224, -224:, :])  # 对已翻转的图像数据进行切片
-    data_f_3 = np.array(data_flip[:, :, 16:240, 58:282, :])  # 对已翻转的图像数据进行切片
-    data_f_4 = np.array(data_flip[:, :, -224:, :224, :])  # 对已翻转的图像数据进行切片
-    data_f_5 = np.array(data_flip[:, :, -224:, -224:, :])  # 对已翻转的图像数据进行切片
+    data_f_1 = np.array(data_flip[:, :, :224, :224, :])  # Crop the flipped image
+    data_f_2 = np.array(data_flip[:, :, :224, -224:, :])  # Crop the flipped image
+    data_f_3 = np.array(data_flip[:, :, 16:240, 58:282, :])  # Crop the flipped image
+    data_f_4 = np.array(data_flip[:, :, -224:, :224, :])  # Crop the flipped image
+    data_f_5 = np.array(data_flip[:, :, -224:, -224:, :])  # Crop the flipped image
 
     return [data_1, data_2, data_3, data_4, data_5,
         data_f_1, data_f_2, data_f_3, data_f_4, data_f_5]
@@ -176,12 +176,12 @@ def run_wo10(args_item):
         print(f"{video_name} has been extracted")
         return
     
-    # 模型初始化
+    # Initialize the model
     device = "npu:" if torch.npu.is_available() else "cpu"
     model, preprocess = clip.load("ViT-B/16", device)
     model.eval()
 
-    # 获取并排序帧列表
+    # List and sort the frames
     rgb_files = sorted(
         [f for f in os.listdir(video_dir) if f.endswith('.jpg')],
         key=lambda x: int(x.split("_")[-1].split(".")[0])
@@ -190,23 +190,23 @@ def run_wo10(args_item):
     frame_cnt = len(rgb_files)
     if frame_cnt == 0: return
 
-    # 计算最终要提取的特征数量
-    # 如果 clip_size=1, num_clips = frame_cnt
-    # 如果 clip_size=8, 则每 8 帧取第 1 帧提特征
+    # Compute the number of features to extract
+    # For clip_size=1, num_clips = frame_cnt
+    # For clip_size=8, extract features from the first frame of each eight-frame clip
     clip_size=1
     num_clips = frame_cnt // clip_size
     
     batch_size = 32 
     full_features = np.zeros((num_clips, 512), dtype=np.float16)
     
-    # 以 batch_size 为步长进行循环
+    # Advance by batch_size
     for clip_idx in range(0, num_clips, batch_size):
         batch_end = min(clip_idx + batch_size, num_clips)
         batch_inputs = []
         
         for i in range(clip_idx, batch_end):
-            # 关键逻辑：根据 clip_size 寻找对应的帧索引
-            # 例如 clip_size=5, i=0 时取第 0 帧, i=1 时取第 5 帧
+            # Map each clip to a frame index using clip_size
+            # For clip_size=5, clips 0 and 1 start at frames 0 and 5
             frame_idx = i * clip_size
             frame_path = os.path.join(video_dir, rgb_files[frame_idx])
             
@@ -218,13 +218,13 @@ def run_wo10(args_item):
                 print(f"Error at {frame_path}: {e}")
                 batch_inputs.append(torch.zeros(3, 224, 224))
         
-        # 批量推理
+        # Run batched inference
         if batch_inputs:
             input_tensor = torch.stack(batch_inputs).to(device)
             with torch.no_grad():
                 features = model.encode_image(input_tensor)
             
-            # 将特征存入对应切片
+            # Store features in the corresponding slice
             full_features[clip_idx:batch_end] = features.cpu().numpy().astype(np.float16)
             del input_tensor, features
 
@@ -239,21 +239,21 @@ def run(args_item):
     save_dir = os.path.join(output_dir, file_name)
     os.makedirs(save_dir, exist_ok=True)
     
-    # 检查是否已完成处理
+    # Check whether processing is complete
     if any(f.startswith(f"{video_name}_clip") for f in os.listdir(save_dir)):
         print(f"{video_name} has been extracted")
         return
     
     # worker_id = current_process()._identity[0] 
-    # gpu_id = ((worker_id - 1) % 4) + 4  # 假设你有 4 张卡，编号 0, 1, 2, 3
+    # gpu_id = ((worker_id - 1) % 4) + 4  # Cycle through four GPUs starting at ID 4
     gpu_id = 4
     device = f"cuda:{gpu_id}"
 
-    # 模型初始化
+    # Initialize the model
     model, preprocess = clip.load("ViT-B/16", device)
     model.eval()
     
-    # 获取帧列表
+    # List the frames
     tag = video_name.split('_')[1]
     if len(tag) ==3 :
         rgb_files = sorted(
@@ -267,22 +267,22 @@ def run(args_item):
         )
     
     clip_size = 1 
-    batch_size = 32  # 适当增大批次大小以提高效率
+    batch_size = 32  # Increase the batch size for higher throughput
     frame_cnt = len(rgb_files)
     num_clips = frame_cnt // clip_size
     
-    # 初始化特征存储
+    # Allocate feature storage
     full_features = [np.zeros((num_clips, 512), dtype=np.float16) for _ in range(10)]
     
-    # 逐批次处理
+    # Process one batch at a time
     for clip_idx in range(0, num_clips, batch_size):
         batch_end = min(clip_idx + batch_size, num_clips)
         current_batch_size = batch_end - clip_idx
         
-        # 为当前批次初始化存储
+        # Allocate storage for this batch
         batch_inputs = [[] for _ in range(10)]
         
-        # 处理当前批次中的每个clip
+        # Process each clip in the batch
         for i in range(clip_idx, batch_end):
             frame_idx = i * clip_size
             frame_path = os.path.join(video_dir, rgb_files[frame_idx])
@@ -292,19 +292,19 @@ def run(args_item):
                 img = img.resize((340, 256), Image.LANCZOS)
                 img_np = np.array(img)
                 
-                # 处理10种裁剪
+                # Process all ten crops
                 for crop_type in range(10):
                     cropped = image_crop(img_np, crop_type)
                     processed = preprocess(Image.fromarray(cropped))
                     batch_inputs[crop_type].append(processed)
                 
-                del img, img_np  # 及时释放内存
+                del img, img_np  # Release unused memory
             except Exception as e:
                 print(f"Error processing {frame_path}: {str(e)}")
-                # 填充零向量
+                # Pad with zero vectors
                 return
         
-        # 转换为张量并提取特征
+        # Convert to tensors and extract features
         for crop_type in range(10):
             if not batch_inputs[crop_type]:
                 continue
@@ -314,13 +314,13 @@ def run(args_item):
             with torch.no_grad():
                 features = model.encode_image(input_tensor)
             
-            # 存储特征
+            # Store the features
             full_features[crop_type][clip_idx:batch_end] = (
                 features.detach().cpu().numpy().astype(np.float16))
             
-            del input_tensor, features  # 及时释放显存
+            del input_tensor, features  # Release unused GPU memory
     
-    # 保存结果
+    # Save the results
     save_file_base = f'{video_name}_clip'
     for crop_type in range(10):
         save_path = os.path.join(save_dir, f'{save_file_base}_{crop_type}.npy')

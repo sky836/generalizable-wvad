@@ -23,12 +23,12 @@ def dump_frames(vid_item, out_dir):
     # out_full_path = osp.join("UCF_Crime_Frames", vid_name[0],vid_name[1].replace(".mp4",""))
     # out_full_path = osp.join(out_dir, vid_name[-2],vid_name[-1].replace(".avi",""))
     
-    # 读取视频帧数
+    # Read the video frame count
     vr = cv2.VideoCapture(full_path)
     videolen = int(vr.get(cv2.CAP_PROP_FRAME_COUNT))
     vr.release()
 
-    # 检查输出目录下的帧图片数量
+    # Count extracted frames in the output directory
     if os.path.exists(out_full_path):
         frame_files = [f for f in os.listdir(out_full_path) if f.endswith('.jpg')]
         if len(frame_files) == videolen and videolen > 0:
@@ -129,5 +129,5 @@ if __name__ == '__main__':
     pool = Pool(24)
     pool.map(partial(dump_frames, out_dir=args.out_dir), zip(fullpath_list, vid_list, range(len(vid_list))))
     # for item in zip(fullpath_list, vid_list, range(len(vid_list))):
-    #     dump_frames(item, args.out_dir)  # 逐个调用，方便调试
+    #     dump_frames(item, args.out_dir)  # Process one video at a time for debugging
     print('cost:', time.time()-begin_time)

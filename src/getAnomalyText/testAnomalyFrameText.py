@@ -10,16 +10,16 @@ from PIL import Image
 from clip import clip
 
 
-# 读取 txt 文件
+# Read the text file
 with open("src/getAnomalyText/AnomalyText.txt", "r", encoding="utf-8") as f:
     anomaly_text = f.read().splitlines()
 
-# CLIP 模型
+# CLIP model
 device = "npu:" if torch.npu.is_available() else "cpu"
 model, preprocess = clip.load("ViT-B/16", device)
 model.eval()
 
-# 读取单张照片
+# Read a single image
 image = preprocess(Image.open("abuse.jpg")).unsqueeze(0).to(device)
 eps = 1e-6
 

@@ -16,7 +16,7 @@ global_min_n = np.full(D, fill_value=np.inf, dtype=DTYPE)
 global_max_n = np.full(D, fill_value=-np.inf, dtype=DTYPE)
 global_sum_n = np.zeros(D, dtype=DTYPE)
 global_sq_sum_n = np.zeros(D, dtype=DTYPE)
-global_count_n = 0  # 仍然是总时间步 T 的数量
+global_count_n = 0  # Total number of time steps T
 for index, row in df_n.iterrows():
     path = row['path']
     data = np.load(path)
@@ -28,7 +28,7 @@ for index, row in df_n.iterrows():
 
     global_sum_n += data.sum(axis=0)
     global_sq_sum_n += (data ** 2).sum(axis=0)
-    global_count_n += data.shape[0] # 累加总元素数量
+    global_count_n += data.shape[0] # Accumulate the element count
 
     global_min_n = np.minimum(global_min_n, current_min)
     global_max_n = np.maximum(global_max_n, current_max)
@@ -41,7 +41,7 @@ global_min_a = np.full(D, fill_value=np.inf, dtype=DTYPE)
 global_max_a = np.full(D, fill_value=-np.inf, dtype=DTYPE)
 global_sum_a = np.zeros(D, dtype=DTYPE)
 global_sq_sum_a = np.zeros(D, dtype=DTYPE)
-global_count_a = 0  # 仍然是总时间步 T 的数量
+global_count_a = 0  # Total number of time steps T
 for index, row in df_a.iterrows():
     path = row['path']
     data = np.load(path)
@@ -53,7 +53,7 @@ for index, row in df_a.iterrows():
 
     global_sum_a += data.sum(axis=0)
     global_sq_sum_a += (data ** 2).sum(axis=0)
-    global_count_a += data.shape[0] # 累加总元素数量
+    global_count_a += data.shape[0] # Accumulate the element count
 
     global_min_a = np.minimum(global_min_a, current_min)
     global_max_a = np.maximum(global_max_a, current_max)

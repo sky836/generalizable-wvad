@@ -280,32 +280,32 @@ def detect_peaks(scores, prominence_threshold=0.2):
     peak_mask = torch.zeros(B, T, dtype=torch.bool, device=device)
     
     for i in range(1, T - 1):
-        # 局部最大值检查
+        # Check for local maxima
         is_local_max_i = (scores[:, i] > scores[:, i - 1]) & (scores[:, i] > scores[:, i + 1])
         
-        # 前两个的最大值
+        # Maximum of the previous two values
         start_prev = max(0, i - 2)
         prev_scores = scores[:, start_prev:i]
         max_prev = torch.max(prev_scores, dim=1)[0]
         
-        # 后两个的最大值
+        # Maximum of the next two values
         end_next = min(T, i + 3)
         next_scores = scores[:, i + 1:end_next]
         max_next = torch.max(next_scores, dim=1)[0]
         
-        # 局部基线（前后最大值的 max）
+        # Use the larger of the two maxima as the local baseline
         local_floor = torch.max(max_prev, max_next)
         
-        # 突出度
+        # Peak prominence
         prominence_i = scores[:, i] - local_floor
         
-        # 峰值条件
+        # Peak criteria
         is_peak_i = is_local_max_i & (prominence_i > prominence_threshold)
         
-        # 设置掩码
+        # Set the mask
         peak_mask[:, i][is_peak_i] = True
     
-    # 提取每个 batch 的峰值索引
+    # Extract peak indices for each batch
     peaks = [torch.nonzero(peak_mask[b]).squeeze(-1).tolist() for b in range(B)]
     return peaks
 

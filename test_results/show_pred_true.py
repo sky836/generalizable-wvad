@@ -20,7 +20,7 @@ def show(indexs, gt, pred1, pred2=None, save_path=None):
     plt.ylabel('Anomaly Score')
     plt.legend()
 
-    # 设置x轴的标签为 视频名-帧号
+    # Label the x-axis with video names and frame numbers
     l = gt.shape[0]
     xtick_stride = max(l // 16, 1)
     plt.xticks(
@@ -32,8 +32,8 @@ def show(indexs, gt, pred1, pred2=None, save_path=None):
 
     plt.tight_layout()
     plt.show()
-    # plt.savefig(save_path, dpi=300)   # 保存图片
-    # print(f"保存图像到: {save_path}")
+    # plt.savefig(save_path, dpi=300)   # Save the figure
+    # print(f"Saved figure to: {save_path}")
 
 
 gt = np.load('list/UCF/gt_ucf.npy', allow_pickle=True)
@@ -59,14 +59,14 @@ for idx, row in ucf_video_path_test.iterrows():
 
 processed_counts = [(x // 16)*16  for x in frame_counts]
 
-# 构造帧名字
+# Build frame names
 video_names = [path[0].split('/')[-1] for path in ucf_video_path_test.values]
 
-# 重复每个视频名 N 次（N = processed帧数）
+# Repeat each video name N times, once per processed frame
 video_frame_names = []
 for name, count in zip(video_names, processed_counts):
     for i in range(count):
-        video_frame_names.append(f"{name}-{i+1}")  # 从1开始编号
+        video_frame_names.append(f"{name}-{i+1}")  # Number frames starting at 1
 
 save_path = 'test_results/XD/dsm_ovd'
 total_frames = len(video_frame_names)

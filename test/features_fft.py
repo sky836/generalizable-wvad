@@ -49,7 +49,7 @@ features = np.concatenate(features, axis=0)
 tsne = TSNE(n_components=2, perplexity=30, random_state=42)
 f_tsne = tsne.fit_transform(features)
 
-# 可视化
+# Visualization
 plt.figure(figsize=(8, 6))
 plt.scatter(f_tsne[:, 0], f_tsne[:, 1], c=y, cmap='tab10', alpha=0.6)
 plt.colorbar(label='Class')

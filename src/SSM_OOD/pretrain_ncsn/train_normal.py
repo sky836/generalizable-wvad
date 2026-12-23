@@ -86,7 +86,7 @@ def log_sigma_loss(loss_values, sigmas, prefix, logger, step, writer, global_ste
     loss_values = loss_values.detach().cpu()
     sigmas = sigmas.squeeze().detach().cpu()
 
-    # 取所有出现过的sigma，并排序
+    # Sort the distinct sigma values
     unique_sigma = torch.unique(sigmas)
 
     for s in unique_sigma:
@@ -191,13 +191,13 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info("模型结构分析")
     logger.info("=" * 60)
 
-    # 创建 dummy 输入
+    # Create dummy inputs
     batch_size, seq_len, feat_dim = input_shape
     dummy_visual = torch.randn(batch_size, seq_len, feat_dim).to(device)
     dummy_lengths = torch.tensor([seq_len] * batch_size, dtype=torch.long).to(device)
     dummy_y = torch.tensor([0.01] * batch_size).to(device)  
 
-    # 为 torchinfo 和 calflops 包装模型，去掉字符串输入
+    # Wrap the model for torchinfo and calflops to avoid string inputs
     class WrappedModel(nn.Module):
         def __init__(self, model, lengths, dummy_y):
             super().__init__()
@@ -210,7 +210,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
 
     wrapped_model = WrappedModel(model, dummy_lengths, dummy_y)
 
-    # 参数量统计
+    # Count parameters
     total_params = sum(p.numel() for p in model.parameters())
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
@@ -218,7 +218,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info(f"可训练参数量: {trainable_params:,}")
     logger.info(f"模型大小: {total_params * 4 / 1024 / 1024:.2f} MB (假设 float32 每参数4字节)")
 
-    # FLOPs 计算
+    # Compute FLOPs
     flops = macs = flops_params = -1
     flops, macs, flops_params = calculate_flops(wrapped_model, input_shape, print_detailed=False, print_results=False)
     logger.info("FLOPs 计算结果：")
@@ -226,7 +226,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info(f"  MACs        : {macs}")
     logger.info(f"  FLOPs params: {flops_params}")
 
-    # 显存占用（如果使用 CUDA）
+    # GPU memory use when running on CUDA
     max_memory = None
     model.eval()
     with torch.no_grad():
@@ -287,7 +287,7 @@ if __name__ == '__main__':
     model_normal = ncsn_trans(args.visual_width, args.visual_length, args.layer_ncsn, args.head_ncsn, args.num_sigmas, device)
     model_normal.to(device)
 
-    # 计算模型复杂度
+    # Compute model complexity
     input_shape = (1, args.visual_length, args.visual_width)
     calculate_model_complexity(model_normal, input_shape, device, logger)
 

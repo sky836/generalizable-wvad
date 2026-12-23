@@ -4,20 +4,20 @@ from sklearn.manifold import TSNE
 from sklearn.decomposition import PCA
 import glob
 import os
-import imageio  # 如果没有安装，请 pip install imageio
+import imageio  # Install imageio with pip if needed
 
-# 1. 配置路径
+# 1. Configure paths
 save_dir = 'samples_test'
 real_feat_path = 'extracted_features.npy'
 output_plot_dir = 'tsne_plots'
 os.makedirs(output_plot_dir, exist_ok=True)
 
-# 2. 加载真实特征并预处理
+# 2. Load and preprocess real features
 real_f = np.load(real_feat_path)
 if len(real_f.shape) == 3:
     real_f = real_f.reshape(-1, real_f.shape[-1])
 
-# 为了绘图清晰，取子集（建议 500 个点）
+# Plot a subset of about 500 points for clarity
 def get_samples(data, n=500):
     if data.shape[0] > n:
         idx = np.random.choice(data.shape[0], n, replace=False)
@@ -26,16 +26,16 @@ def get_samples(data, n=500):
 
 real_f_sub = get_samples(real_f)
 
-# 3. 获取文件并进行【数值排序】
+# 3. List files in numerical order
 files = glob.glob(os.path.join(save_dir, 'gen_Anomaly_real_*.npy'))
-# 关键：使用 lambda 提取文件名中的数字进行整数排序
+# Use a lambda to extract and sort by the integer in each filename
 files.sort(key=lambda x: int(os.path.basename(x).split('_')[-1].split('.')[0]))
 
 print(f"找到 {len(files)} 个文件，开始绘制 t-SNE...")
 
-gif_images = [] # 用于存储 GIF 帧的容器
+gif_images = [] # Collect frames for the GIF
 
-# 4. 循环处理并绘图
+# 4. Process and plot each file
 for i, file_path in enumerate(files):
     gen_f = np.load(file_path)
     if len(gen_f.shape) == 3:
@@ -43,16 +43,16 @@ for i, file_path in enumerate(files):
     
     gen_f_sub = get_samples(gen_f)
     
-    # 合并数据进行 t-SNE 计算
+    # Combine features for t-SNE
     X = np.concatenate([real_f_sub, gen_f_sub], axis=0)
     labels = ['Real'] * len(real_f_sub) + ['Generated'] * len(gen_f_sub)
     
-    # 使用 PCA 预降维提高速度和稳定性
+    # Apply PCA first for speed and stability
     X_pca = PCA(n_components=min(50, X.shape[1])).fit_transform(X)
     tsne = TSNE(n_components=2, random_state=42, init='pca', learning_rate='auto')
     X_embedded = tsne.fit_transform(X_pca)
     
-    # 5. 绘图
+    # 5. Plot the results
     plt.figure(figsize=(10, 7))
     mask_real = np.array(labels) == 'Real'
     mask_gen = np.array(labels) == 'Generated'
@@ -65,11 +65,11 @@ for i, file_path in enumerate(files):
     plt.title(f"Diffusion Sampling Trajectory | Step: {i}")
     plt.legend(loc='upper right')
     
-    # 保存单帧图片
+    # Save the current frame
     frame_path = os.path.join(output_plot_dir, f'tsne_step_{i:03d}.png')
     plt.savefig(frame_path)
     
-    # 读取图片内容到内存用于合成 GIF
+    # Load the image into memory for GIF assembly
     gif_images.append(imageio.imread(frame_path))
     
     plt.close()
@@ -77,10 +77,10 @@ for i, file_path in enumerate(files):
     if i % 5 == 0:
         print(f"Progress: {i}/{len(files)}")
 
-# 6. 合成 GIF 并保存到输出目录
+# 6. Assemble the GIF and save it to the output directory
 gif_save_path = os.path.join(output_plot_dir, 'sampling_process.gif')
 print(f"正在合成 GIF: {gif_save_path} ...")
-# duration 是每一帧的持续时间（秒），fps=10 约等于 duration=0.1
+# Frame duration is in seconds, so 10 fps corresponds to 0.1 seconds per frame
 imageio.mimsave(gif_save_path, gif_images, duration=0.15) 
 
 print("完成！你可以在 tsne_plots 目录下查看所有图片和生成的 GIF 动画。")

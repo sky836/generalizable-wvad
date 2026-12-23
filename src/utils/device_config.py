@@ -11,7 +11,7 @@ def Get_device(args):
         pass
     return torch.device("cpu")
 
-# 在其他文件中引用
+# Import from other modules
 # from device_config import Get_device
 # device = Get_device()
 # model.to(device)

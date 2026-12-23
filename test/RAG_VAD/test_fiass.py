@@ -2,34 +2,34 @@ import faiss
 import pandas as pd
 import numpy as np
 
-# 加载索引
+# Load the index
 index = faiss.read_index("high_risk_features.index")
 
-# 加载元数据（这个表记录了索引里每一行对应的视频路径和帧号）
+# Load metadata mapping index rows to video paths and frame numbers
 meta = pd.read_csv("high_risk_metadata.csv")
 
 print(f"当前数据库共有 {index.ntotal} 条异常特征。")
 
-# 假设 query_vector 是你的新特征，形状必须是 (1, 维度)
-# 如果是单向量，需要用 reshape(1, -1)
+# Expect query_vector to have shape (1, feature_dim)
+# Use reshape(1, -1) for a single vector
 query_vector = np.load('/home/ma-user/work/datasets/ucf/UCFClipFeatures/Abuse/Abuse001_x264__5.npy')[16]
 query_vector = query_vector.astype('float32').reshape(1, -1)
 
-# k 是你想找的最相似的特征个数
+# k is the number of nearest neighbors to retrieve
 k = 5 
 distances, indices = index.search(query_vector, k)
 
-# distances: 相似度距离（L2 距离越小越像，余弦相似度越大越像）
-# indices: 匹配到的索引 ID
+# distances: Smaller L2 distances or higher cosine similarities indicate closer matches
+# indices: IDs of matching entries
 
 print("\n--- 检索结果 ---")
 for i, dist in enumerate(distances[0]):
     idx = indices[0][i]
     
-    if idx == -1: # 如果库里数据不足k个，会返回-1
+    if idx == -1: # Missing neighbors have ID -1 when fewer than k entries are available
         continue
         
-    # 根据索引 ID 从元数据中提取信息
+    # Look up the metadata for each retrieved ID
     result_row = meta.iloc[idx]
     
     print(f"排名 {i+1}:")

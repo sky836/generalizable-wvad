@@ -66,7 +66,7 @@ def load_from_csv_by_label(csv_path, target_labels, max_samples_per_label=200, s
             print(f"Warning: Label '{label}' not found in CSV.")
             continue
             
-        # 随机抽取
+        # Sample at random
         num_to_sample = min(len(subset), max_samples_per_label)
         sampled_subset = subset.sample(n=num_to_sample, random_state=42)
         
@@ -130,10 +130,10 @@ def preprocess_and_sample(data, max_samples=10000):
         data = data[idx]
     return data
 
-# 预处理与子采样
+# Preprocess and subsample
 processed_data = {k: preprocess_and_sample(v, max_samples=30000) for k, v in data_dict.items() if v.size > 0}
 
-# 记录每组数据在合并数组中的起始和结束位置
+# Record the start and end offsets of each group in the combined array
 keys = list(processed_data.keys())
 all_feats = []
 indices = {}
@@ -147,29 +147,29 @@ for key in keys:
 
 all_feats = np.concatenate(all_feats, axis=0)
 
-# --- 4. 降维计算 ---
+# --- 4. Reduce dimensionality ---
 print(f"Running DR on {all_feats.shape[0]} samples...")
-# PCA 预降维提高 t-SNE 效率
+# Apply PCA first to speed up t-SNE
 if all_feats.shape[1] > 50:
     all_feats = PCA(n_components=50, random_state=42).fit_transform(all_feats)
 
 tsne = TSNE(n_components=2, init='pca', learning_rate='auto', random_state=42)
 all_embedded = tsne.fit_transform(all_feats)
 
-# --- 5. 绘图 ---
+# --- 5. Plot the results ---
 color_map = {
-    'Real Normal': '#1f77b4',   # 蓝色
-    'Real Anomaly': '#d62728',  # 红色
-    'Gen Normal': '#2ca02c',    # 绿色
-    'Gen Anomaly': '#ff7f0e'    # 橙色
+    'Real Normal': '#1f77b4',   # Blue
+    'Real Anomaly': '#d62728',  # Red
+    'Gen Normal': '#2ca02c',    # Green
+    'Gen Anomaly': '#ff7f0e'    # Orange
 }
 
-# 定义你想要的 4 个特定组合
+# Define the four comparisons
 selected_combinations = [
-    ('Real Normal', 'Real Anomaly'), # 真实数据的区分度
-    ('Real Normal', 'Gen Normal'),   # 正常分布的对齐情况
-    ('Real Anomaly', 'Gen Anomaly'),  # 异常分布的对齐情况
-    ('Gen Normal', 'Gen Anomaly')   # 生成数据的区分度
+    ('Real Normal', 'Real Anomaly'), # Class separation in real data
+    ('Real Normal', 'Gen Normal'),   # Alignment of normal distributions
+    ('Real Anomaly', 'Gen Anomaly'),  # Alignment of anomaly distributions
+    ('Gen Normal', 'Gen Anomaly')   # Class separation in generated data
 ]
 
 fig, axes = plt.subplots(1, 4, figsize=(14, 2))
@@ -178,13 +178,13 @@ axes = axes.flatten()
 for i, (key1, key2) in enumerate(selected_combinations):
     ax = axes[i]
     
-    # 提取对应的 t-SNE 坐标
+    # Select the corresponding t-SNE coordinates
     s1, e1 = indices[key1]
     s2, e2 = indices[key2]
     emb1 = all_embedded[s1:e1]
     emb2 = all_embedded[s2:e2]
     
-    # 绘制散点
+    # Draw the scatter plot
     ax.scatter(emb1[:, 0], emb1[:, 1], label=key1, alpha=0.6, s=12, c=color_map[key1])
     ax.scatter(emb2[:, 0], emb2[:, 1], label=key2, alpha=0.6, s=12, c=color_map[key2])
     
@@ -192,14 +192,14 @@ for i, (key1, key2) in enumerate(selected_combinations):
     ax.legend(loc='upper right', frameon=True)
     ax.set_xticks([])
     ax.set_yticks([])
-    # 加上边框
+    # Add outlines
     for spine in ax.spines.values():
         spine.set_visible(True)
         spine.set_color('#cccccc')
 
 plt.tight_layout()
 
-# 保存
+# Save
 plt.savefig('tsne_comparison_final.pdf', format='pdf', bbox_inches='tight')
 plt.savefig('tsne_comparison_final.png', dpi=300, bbox_inches='tight')
 plt.savefig("tsne_comparison_final.svg", format='svg', bbox_inches='tight')

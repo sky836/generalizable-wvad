@@ -5,32 +5,32 @@ import torch.nn.functional as F
 
 class MemoryNetwork(nn.Module):
     """
-    一个简单的可微分 Memory Network，支持NPU运行。
+    A differentiable memory network with NPU support.
     - memory: [N, M]  N = number of slots, M = vector size
     - read: content-based addressing -> softmax over similarity -> weighted sum
     - write: erase + add with a write gate (scalar or vector)
-    - controller: 可选 LSTM/MLP 负责产生 read/write keys & values
+    - controller: Optional LSTM or MLP that produces read and write keys and values.
     """
 
     def __init__(self, mem_slots: int, mem_dim: int, controller_dim: int = 128,
                  use_lstm_controller: bool = True, key_dim: int = None):
         """
-        mem_slots: 内存槽数 N
-        mem_dim: 单个内存向量维度 M
-        controller_dim: controller 隐单元维度
-        use_lstm_controller: 是否使用 LSTM 作为 controller（否则用MLP）
-        key_dim: 用于寻址的 key 维度（如果 None 则等于 mem_dim）
+        mem_slots: Number of memory slots N.
+        mem_dim: Dimension M of each memory vector.
+        controller_dim: Hidden size of the controller.
+        use_lstm_controller: Use an LSTM controller if true, otherwise an MLP.
+        key_dim: Addressing key dimension. Defaults to mem_dim if None.
         """
         super().__init__()
         self.N = mem_slots
         self.M = mem_dim
         self.key_dim = self.M if key_dim is None else key_dim
 
-        # Memory matrix (可训练的初始值)
+        # Memory matrix with a trainable initial state
         self.memory_key = nn.Linear(self.M, self.key_dim)
         self.memory = nn.Parameter(torch.randn(self.N, self.M) * 0.1)
 
-        # Controller：将输入映射为 read_key, write_key, write_value, write_gate
+        # Map inputs to read_key, write_key, write_value, and write_gate
         self.use_lstm = use_lstm_controller
         if self.use_lstm:
             self.controller = nn.LSTMCell(self.M, controller_dim)
@@ -39,14 +39,14 @@ class MemoryNetwork(nn.Module):
             self.controller = nn.Linear(self.M, controller_dim)
             controller_out_dim = controller_dim
 
-        # 从 controller 输出到 read/write 参数
+        # Project the controller output to read and write parameters
         self.read_key = nn.Linear(controller_out_dim, self.key_dim)
         self.write_key = nn.Linear(controller_out_dim, self.key_dim)
         self.write_value = nn.Linear(controller_out_dim, self.M)
         self.write_erase = nn.Linear(controller_out_dim, self.M)
         self.write_gate = nn.Linear(controller_out_dim, 1)
 
-        # 初始化参数
+        # Initialize parameters
         nn.init.constant_(self.write_gate.bias, 0.0)
         nn.init.constant_(self.write_erase.bias, 1.0)
 
@@ -55,7 +55,7 @@ class MemoryNetwork(nn.Module):
             key = key.unsqueeze(0)
 
         memory_key = self.memory_key(memory)
-        # 使用 torch.mm 替代 torch.matmul，在NPU上更稳定
+        # Use torch.mm instead of torch.matmul for better stability on the NPU
         sim = torch.mm(key, memory_key.t())  # [B, N]
 
         weights = F.softmax(beta * sim, dim=-1)
@@ -63,7 +63,7 @@ class MemoryNetwork(nn.Module):
 
     def read(self, key: torch.Tensor, memory: torch.Tensor):
         """
-        读操作：返回读向量 r 和 attention weights
+        Return the read vector r and attention weights.
         """
         w = self.content_addressing(key, memory)
         r = torch.mm(w, memory)  # [B, M]
@@ -72,7 +72,7 @@ class MemoryNetwork(nn.Module):
     def write(self, key: torch.Tensor, value: torch.Tensor, 
               erase: torch.Tensor, gate: torch.Tensor, memory: torch.Tensor):
         """
-        写操作：更新内存
+        Update the memory.
         """
         if key.dim() == 1:
             key = key.unsqueeze(0)
@@ -82,16 +82,16 @@ class MemoryNetwork(nn.Module):
 
         weights = self.content_addressing(key, memory)
 
-        # 使用更稳定的矩阵操作
+        # Use more stable matrix operations
         erase_term = weights.unsqueeze(-1) * erase.unsqueeze(1)  # [B, N, M]
         add_term = weights.unsqueeze(-1) * value.unsqueeze(1)    # [B, N, M]
         add_term = add_term * gate.unsqueeze(1)                  # [B, N, M]
 
-        # 对batch维度求平均
+        # Average over the batch dimension
         erase_term = erase_term.mean(dim=0)
         add_term = add_term.mean(dim=0)
         
-        # 直接更新内存
+        # Update memory directly
         new_memory = memory * (1.0 - erase_term) + add_term
         return new_memory
 
@@ -115,7 +115,7 @@ class MemoryNetwork(nn.Module):
 
         # map to keys/values/gates
         rk = self.read_key(ctrl_out)
-        wk = rk  # 使用相同的key进行读写
+        wk = rk  # Use the same key for reading and writing
 
         wval = self.write_value(ctrl_out)
         werase = torch.sigmoid(self.write_erase(ctrl_out))
@@ -138,12 +138,12 @@ class MemoryNetwork(nn.Module):
 
 
 if __name__ == "__main__":
-    # 检查NPU可用性
+    # Check NPU availability
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Using device: {device}")
     
-    # 设置较小的batch size以避免内存问题
-    B = 1024  # 减少batch size
+    # Use a small batch size to limit memory use
+    B = 1024  # Reduce the batch size
     N = 60
     M = 512
     key_dim = 8
@@ -156,10 +156,10 @@ if __name__ == "__main__":
         use_lstm_controller=True
     ).to(device)
     
-    # 确保使用float32（NPU对float16支持可能有问题）
+    # Use float32 to avoid potential float16 compatibility issues on the NPU
     x = torch.randn(B, M, dtype=torch.float32).to(device)
     
-    # 预热NPU（可选）
+    # Warm up the NPU (optional)
     if device == "cuda":
         with torch.cuda.amp.autocast():
             out = model(x)
@@ -170,12 +170,12 @@ if __name__ == "__main__":
     print("attn:", out["attn"].shape)
     print("new_memory:", out["new_memory"].shape)
 
-    # 分类器
+    # Classifier
     classifier = nn.Linear(M, 10).to(device)
     logits = classifier(out["read_vector"])
     print("logits:", logits.shape)
     
-    # 测试性能
+    # Benchmark performance
     import time
     start_time = time.time()
     

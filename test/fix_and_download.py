@@ -3,24 +3,24 @@ import shutil
 import time
 from huggingface_hub import snapshot_download
 
-# --- 核心修复：彻底禁用所有可能的代理设置 ---
+# --- Disable all proxy settings ---
 os.environ.pop('http_proxy', None)
 os.environ.pop('https_proxy', None)
 os.environ.pop('all_proxy', None)
 os.environ['no_proxy'] = '*'
 
-# 1. 基础环境配置
+# 1. Configure the environment
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 os.environ["HF_HUB_HTTP_TIMEOUT"] = "300"
 TARGET_DIR = "./xd-violence-videos"
 
 def clean_and_download():
-    # --- 核心修复：清理所有损坏的锁文件和临时文件 ---
+    # --- Clean up stale locks and incomplete downloads ---
     print("正在扫描并清理损坏的下载碎片...")
     if os.path.exists(TARGET_DIR):
         for root, dirs, files in os.walk(TARGET_DIR):
             for file in files:
-                # 删除所有 .lock, .incomplete 以及包含校验信息的隐藏文件
+                # Remove .lock and .incomplete files and hidden checksum files
                 if file.endswith(".lock") or file.endswith(".incomplete") or file.startswith(".huggingface"):
                     file_path = os.path.join(root, file)
                     try:
@@ -29,7 +29,7 @@ def clean_and_download():
                     except:
                         pass
     
-    # --- 开始下载 ---
+    # --- Start the download ---
     max_retries = 50
     for i in range(max_retries):
         try:
@@ -39,8 +39,8 @@ def clean_and_download():
                 repo_type="dataset",
                 allow_patterns="data/video/*",
                 local_dir=TARGET_DIR,
-                max_workers=1, # 修复阶段建议设为 1，最稳健
-                # 显式关闭 resume_download 参数（新版会自动处理，手动设为 True 反而可能触发 416）
+                max_workers=1, # Use one worker during recovery for stability
+                # Disable explicit resumption to avoid HTTP 416 with versions that resume automatically
             )
             print("\n恭喜！数据集下载完成。")
             break

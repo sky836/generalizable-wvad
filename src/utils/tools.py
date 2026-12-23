@@ -183,32 +183,32 @@ class myAD_loss(nn.Module):
         # b, t, _ = N_x.shape
         t = self.args.visual_length
         b = self.args.batch_size
-        # 重建损失
-        N_error = self.mse(N_aug, N_x).mean(dim=-1, keepdim=True)  # 越小越好
-        A_error = self.mse(A_aug, A_segments).mean(dim=-1, keepdim=True)  # 越小越好
-        A_Nerror = self.mse(A_Naug, N_x).mean(dim=-1, keepdim=True)  # 越大越好
-        N_Aerror = self.mse(N_Aaug, A_segments).mean(dim=-1, keepdim=True)  # 越大越好
+        # Reconstruction loss
+        N_error = self.mse(N_aug, N_x).mean(dim=-1, keepdim=True)  # Lower is better
+        A_error = self.mse(A_aug, A_segments).mean(dim=-1, keepdim=True)  # Lower is better
+        A_Nerror = self.mse(A_Naug, N_x).mean(dim=-1, keepdim=True)  # Higher is better
+        N_Aerror = self.mse(N_Aaug, A_segments).mean(dim=-1, keepdim=True)  # Higher is better
         loss_r = (N_error.mean() + A_error.mean()) + F.relu(1 - A_Nerror.mean() - N_Aerror.mean())
-        # attn 损失
+        # Attention loss
         A_att = torch.clamp(A_att, min=1e-6, max=1 - 1e-6)
         N_loss = self.bce(N_att, torch.ones_like((N_att)).to(self.device))
         A_loss = self.bce(A_att, torch.ones_like((A_att)).to(self.device))
 
-        # 高斯打散
+        # Gaussian spreading
         # peak_values, peak_indices = torch.topk(1 - N_Aatt, t//16 + 1, dim=-1)
         # point_label = torch.zeros_like(N_Aatt).detach().cpu()
         # point_label = point_label.scatter(1, peak_indices.detach().cpu(), 1.0)
-        # expanded_labels = gaussian_kernel_mining(self.args, 1 - N_Aatt, point_label)  # 峰值邻域扩展
-        # splat_labels = temporal_gaussian_splatting(expanded_labels, distribution='normal', args=self.args)  # 高斯喷洒
+        # expanded_labels = gaussian_kernel_mining(self.args, 1 - N_Aatt, point_label)  # Expand peak neighborhoods
+        # splat_labels = temporal_gaussian_splatting(expanded_labels, distribution='normal', args=self.args)  # Gaussian splatting
         # panomaly_loss = self.bce(1-N_Aatt, splat_labels.to(self.device))
 
         # k = min(t // 16 + 1, lengths[b//2:].min().item())
         k = t // 16 + 1
         panomaly = torch.topk(1 - N_Aatt, k, dim=-1)[0].mean(-1)
-        panomaly_loss = self.bce(panomaly, torch.ones_like((panomaly)).to(self.device))  # A -> N 至少一个0
-        A_Nloss = self.bce(A_Natt, torch.zeros_like(A_Natt).to(self.device))  # N -> A 全为0
+        panomaly_loss = self.bce(panomaly, torch.ones_like((panomaly)).to(self.device))  # A -> N: at least one zero
+        A_Nloss = self.bce(A_Natt, torch.zeros_like(A_Natt).to(self.device))  # N -> A: all zeros
         loss_attn = N_loss + A_loss + panomaly_loss + A_Nloss
-        # 二分类损失
+        # Binary classification loss
         loss_bce_n = self.bce(bce_N, torch.zeros_like(bce_N).to(self.device))
         loss_bce_a = self.bce(bce_A, torch.ones_like(bce_A).to(self.device))
         loss_bce = loss_bce_n + loss_bce_a
@@ -236,18 +236,18 @@ class myAD_loss(nn.Module):
 
 
 def print_args(args, logger):
-    # 将 args 转换为字典
+    # Convert args to a dictionary
     args_dict = vars(args)
     
-    # 计算最大参数名称的长度，用于对齐
+    # Use the longest parameter name to align the columns
     max_key_length = max(len(key) for key in args_dict.keys())
     
-    # 美化打印输出
+    # Format the output
     logger.info("Arguments:")
-    logger.info("-" * (max_key_length + 20))  # 输出分隔线
+    logger.info("-" * (max_key_length + 20))  # Print a separator
     for key, value in args_dict.items():
         logger.info(f"{key:<{max_key_length}} : {value}")
-    logger.info("-" * (max_key_length + 20))  # 输出分隔线
+    logger.info("-" * (max_key_length + 20))  # Print a separator
 
 def gaussian_kernel_mining(args, score, point_label):
     abn_snippet = point_label.clone().detach()

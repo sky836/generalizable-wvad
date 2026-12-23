@@ -21,10 +21,10 @@ model = Blip2ForConditionalGeneration.from_pretrained(
 
 model.eval()
 
-# 读取图片
+# Read the image
 image = Image.open("abuse_001.jpg").convert("RGB")
 
-# BLIP-2 caption（不需要 prompt）
+# Generate a BLIP-2 caption without a prompt
 inputs = processor(images=image, return_tensors="pt").to(device)
 
 with torch.no_grad():

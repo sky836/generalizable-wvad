@@ -22,7 +22,7 @@ from utils.ucf_detectionMAP import getDetectionMAP as dmAP
 import SSM_OOD.pretrain_ncsn.option as option
 
 def calculate_psnr(img1, img2):
-    """计算两个张量之间的 PSNR"""
+    """Compute the PSNR between two tensors."""
     mse_per_frame = torch.mean((img1 - img2) ** 2, dim=-1)
     L = img2.max()
     psnr_tensor = 20 * torch.log10(L / torch.sqrt(mse_per_frame + 1e-8))

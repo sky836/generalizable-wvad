@@ -1,36 +1,36 @@
 import pandas as pd
 
-# 1. 读取原始 CSV 文件
+# 1. Read the original CSV file
 df = pd.read_csv('list/MSAD/MSAD_CLIP_WS_Test.csv')
 
-# 2. 定义扩展逻辑
+# 2. Define how to expand each entry
 def expand_rows(row):
     new_rows = []
     original_path = row['path']
     label = row['label']
     
-    # 替换文件夹名称从 crop1 到 crop10
+    # Change the directory from crop1 to crop10
     base_path = original_path.replace('/CLIP_features_pool_crop1/', '/CLIP_features_pool_crop10/')
     
-    # 去掉原有的 .npy 后缀，以便添加 _0, _1 等
+    # Remove .npy before appending crop indices
     path_without_ext = base_path.rsplit('.npy', 1)[0]
     
-    # 循环生成 0-9 的新路径
+    # Generate paths for crops 0 through 9
     for i in range(10):
         new_path = f"{path_without_ext}_{i}.npy"
         new_rows.append({'path': new_path, 'label': label})
     
     return new_rows
 
-# 3. 应用扩展逻辑并展开数据
+# 3. Expand each row into crop entries
 expanded_data = []
 for _, row in df.iterrows():
     expanded_data.extend(expand_rows(row))
 
-# 4. 转换为新的 DataFrame
+# 4. Build a new DataFrame
 new_df = pd.DataFrame(expanded_data)
 
-# 5. 保存为新的 CSV
+# 5. Save to a new CSV
 new_df.to_csv('list/MSAD/MSAD_CLIP_WS_Test_Crop10.csv', index=False)
 
 print(f"处理完成！原始行数: {len(df)}, 扩展后行数: {len(new_df)}")

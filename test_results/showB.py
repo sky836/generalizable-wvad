@@ -4,9 +4,9 @@ import matplotlib.pyplot as plt
 
 def build_heatmap(all_B, num_experts, num_prototypes, save_path=None):
     """
-    all_B: list[tensor] 或单个 tensor，每个 [N, 2]，第一列 expert_id，第二列 prototype_id
-    num_experts: 专家总数
-    num_prototypes: 原型总数
+    all_B: A tensor or list of tensors of shape [N, 2] with columns expert_id and prototype_id.
+    num_experts: Total number of experts.
+    num_prototypes: Total number of prototypes.
     """
     heatmap_matrix = torch.zeros((num_experts, num_prototypes), dtype=torch.int32)
 

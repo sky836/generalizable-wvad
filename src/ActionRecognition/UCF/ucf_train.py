@@ -112,15 +112,15 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info("模型结构分析")
     logger.info("=" * 60)
 
-    # 创建 dummy 输入
+    # Create dummy inputs
     batch_size, seq_len, feat_dim = input_shape
     dummy_visual = torch.randn(batch_size, seq_len, feat_dim).to(device)
 
-    # 为 torchinfo 和 calflops 包装模型，去掉字符串输入
+    # Wrap the model for torchinfo and calflops to avoid string inputs
     
 
-    # 打印模型结构
-    # logger.info("模型结构:")
+    # Print the model architecture
+    # logger.info("Model architecture:")
     # summary_str = summary(
     #     wrapped_model,
     #     input_size=(batch_size, seq_len, feat_dim),
@@ -132,7 +132,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     # )
     # logger.info(summary_str)
 
-    # 参数量统计
+    # Count parameters
     total_params = sum(p.numel() for p in model.parameters())
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
@@ -140,7 +140,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info(f"可训练参数量: {trainable_params:,}")
     logger.info(f"模型大小: {total_params * 4 / 1024 / 1024:.2f} MB (假设 float32 每参数4字节)")
 
-    # FLOPs 计算
+    # Compute FLOPs
     flops = macs = flops_params = -1
     flops, macs, flops_params = calculate_flops(model, input_shape, print_detailed=False, print_results=False)
     logger.info("FLOPs 计算结果：")
@@ -148,7 +148,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info(f"  MACs        : {macs}")
     logger.info(f"  FLOPs params: {flops_params}")
 
-    # 显存占用（如果使用 CUDA）
+    # GPU memory use when running on CUDA
     max_memory = None
     model.eval()
     with torch.no_grad():
@@ -199,7 +199,7 @@ if __name__ == '__main__':
     model = AR(args.visual_width, args.visual_length, args.nums_cls, args.visual_layers, args.visual_head)
     model.to(device)
 
-    # 计算模型复杂度
+    # Compute model complexity
     input_shape = (1, args.visual_length, args.visual_width)
     calculate_model_complexity(model, input_shape, device, logger)
 

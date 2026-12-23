@@ -26,7 +26,7 @@ for idx, row in df.iterrows():
 
     e += l
 
-    # 按类别收集帧级数据
+    # Collect frame data by class
     category_preds[label].append(pred[s:e])
     category_gts[label].append(gt[s:e])
 
@@ -39,7 +39,7 @@ Anomaly_pred = pred[:pos]
 Anomaly_gt = gt[:pos]
 A_auc = roc_auc_score(Anomaly_gt, Anomaly_pred)
 
-# 拼接每个类别下的所有帧
+# Concatenate all frames within each class
 for label in category_preds:
     category_preds[label] = np.concatenate(category_preds[label])
     category_gts[label] = np.concatenate(category_gts[label])

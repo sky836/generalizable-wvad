@@ -84,7 +84,7 @@ class TemporalModule(nn.Module):
     #             adj2 = F.threshold(adj2, 0.005, 0)
     #             output[i] = adj2
     #     else:
-    #         # or只取定长的
+    #         # Alternatively, use only fixed-length sequences
     #         for i in range(len(seq_len)):
     #             tmp = x2[i, :seq_len[i], :seq_len[i]]
     #             adj2 = tmp

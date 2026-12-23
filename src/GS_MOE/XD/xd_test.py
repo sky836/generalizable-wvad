@@ -50,9 +50,9 @@ def test(model, testdataloader, maxlen, gt, device, logger):
             logits1 = logits1.reshape(logits1.shape[0] * logits1.shape[1], logits1.shape[2])
             prob1 = logits1[0:length].squeeze(-1)
 
-            # 从全局 gt 中取出当前视频的帧段
+            # Slice the global ground truth for the current video
             video_gt = gt[gt_cursor: gt_cursor + length*16]
-            gt_cursor += length*16  # 移动游标
+            gt_cursor += length*16  # Advance the cursor
 
             # if event_count == 0 and len(np.unique(video_gt)) == 2:
             #     print(i) 
@@ -86,7 +86,7 @@ def test(model, testdataloader, maxlen, gt, device, logger):
 
     for ec in pred_by_event.keys():
         if ec >= 10:
-            # 统一归类到 key 为 "10+" 的组中
+            # Group counts of ten or more under "10+"
             target_key = "10+"
         else:
             target_key = ec

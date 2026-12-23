@@ -43,7 +43,7 @@ def SaveTrainFrameScores(args, model, train_loader, maxlen, device, index):
         for i, item in enumerate(train_loader):
             visual = item[0].squeeze(0).float().to(device)
             label = item[1][0]   # string
-            path = item[3][0]    # 假设 Dataset 返回 path（如果没有你要改 Dataset）
+            path = item[3][0]    # The dataset must return the path for each sample
             length = int(item[2])
 
             length = int(length)
@@ -66,7 +66,7 @@ def SaveTrainFrameScores(args, model, train_loader, maxlen, device, index):
             all_frame_idx.extend(f_indices.tolist())
             all_scores.extend(scores_array.tolist())
 
-    # ===== 保存 =====
+    # ===== Save results =====
     save_path = args.train_list + '_' + args.model_name + '_frame_score.csv'
 
     score_col = f'score_{index}'
@@ -79,16 +79,16 @@ def SaveTrainFrameScores(args, model, train_loader, maxlen, device, index):
     })
 
     if index == 0 or not os.path.exists(save_path):
-        # 第一次写
+        # First write
         new_df.to_csv(save_path, index=False)
     else:
-        # 读取旧文件
+        # Read the existing file
         old_df = pd.read_csv(save_path)
 
-        # 对齐检查（很重要！）
+        # Verify row alignment
         assert len(old_df) == len(new_df), "行数不一致，数据错位了！"
 
-        # 添加新列
+        # Add a new column
         old_df[score_col] = new_df[score_col]
 
         old_df.to_csv(save_path, index=False)

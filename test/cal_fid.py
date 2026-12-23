@@ -41,7 +41,7 @@ def calculate_clip_fid(real_features, gen_features):
 
 def cosine_similarity(real, gen, sample_size=2000):
     """
-    随机采样 real 和 gen 做 pairwise cosine，不计算 NxN 全矩阵
+    Sample real and generated features for pairwise cosine similarity without building the full N x N matrix.
     """
     # sample
     idx_r = torch.randperm(real.size(0))[:sample_size]
@@ -112,14 +112,14 @@ fid_score = calculate_clip_fid(true_features_N_np, samples)
 print(f"\nFID Score: {fid_score:.4f}")
 
 
-# 测试和文本的相似度
+# Measure similarity to text
 AnomalyTextFeat = torch.load('list/Anomaly_text_features.pt', map_location=gen.device)
 text_feat = AnomalyTextFeat.float()
 
-# 标准化
+# Normalize
 text_norm = F.normalize(text_feat, dim=-1)
 
-# 标准化 real / gen
+# Normalize real and generated features
 real_norm = F.normalize(real, dim=-1)
 gen_norm  = F.normalize(gen, dim=-1)
 

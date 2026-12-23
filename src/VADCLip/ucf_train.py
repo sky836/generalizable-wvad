@@ -120,10 +120,10 @@ def train(logger, model, normal_loader, anomaly_loader, testloader, args, label_
 
             text_features, logits1, logits2, _ = model(visual_features, None, prompt_text, feat_lengths) 
             #loss1
-            loss1 = CLAS2(logits1, text_labels, feat_lengths, device)  # 异常检测二分类损失
+            loss1 = CLAS2(logits1, text_labels, feat_lengths, device)  # Binary anomaly detection loss
             loss_total1 += loss1.item()
             #loss2
-            loss2 = CLASM(logits2, text_labels, feat_lengths, device)  # 多分类损失
+            loss2 = CLASM(logits2, text_labels, feat_lengths, device)  # Multiclass classification loss
             loss_total2 += loss2.item()
             #loss3
             loss3 = torch.zeros(1).to(device)
@@ -131,7 +131,7 @@ def train(logger, model, normal_loader, anomaly_loader, testloader, args, label_
             for j in range(1, text_features.shape[0]):
                 text_feature_abr = text_features[j] / text_features[j].norm(dim=-1, keepdim=True)
                 loss3 += torch.abs(text_feature_normal @ text_feature_abr)
-            loss3 = loss3 / 13 * 1e-1  # 对比损失，正常文本特征与异常文本特征进行分离
+            loss3 = loss3 / 13 * 1e-1  # Contrastive loss separates normal and anomalous text features
 
             loss = loss1 + loss2 + loss3
             # loss = loss1
@@ -167,7 +167,7 @@ def train(logger, model, normal_loader, anomaly_loader, testloader, args, label_
 
         # torch.save(model.state_dict(), 'save_models/model_cur.pth')
         checkpoint = torch.load(checkpoint_path + '/checkpoint.pth')
-        model.load_state_dict(checkpoint['model_state_dict'])  # 为什么这里要加载之前最好的模型来替换当前权重？
+        model.load_state_dict(checkpoint['model_state_dict'])  # Why replace the current weights with the best checkpoint so far?
 
     # checkpoint = torch.load(checkpoint_path)
     # torch.save(checkpoint['model_state_dict'], args.model_path)
@@ -183,30 +183,30 @@ def setup_seed(seed):
 
 def calculate_model_complexity(model, input_shape, device, logger):
     """
-    计算模型的参数量、FLOPs 和显存使用情况
+    Compute parameter counts, FLOPs, and GPU memory usage.
     Args:
-        model: 模型实例
-        input_shape: 输入形状 (batch_size, sequence_length, feature_dim)
-        device: 设备
-        logger: 日志记录器
+        model: Model instance.
+        input_shape: Input dimensions (batch_size, sequence_length, feature_dim).
+        device: Execution device.
+        logger: Logger instance.
     Returns:
-        total_params: 总参数量
-        trainable_params: 可训练参数量
+        total_params: Total parameter count.
+        trainable_params: Trainable parameter count.
         flops: FLOPs
-        max_memory: GPU 显存使用(MB)，若非 CUDA 则为 None
+        max_memory: GPU memory usage in MB, or None for non-CUDA devices.
     """
     logger.info("=" * 60)
     logger.info("模型结构分析")
     logger.info("=" * 60)
 
-    # 创建 dummy 输入
+    # Create dummy inputs
     batch_size, seq_len, feat_dim = input_shape
     dummy_visual = torch.randn(batch_size, seq_len, feat_dim).to(device)
     dummy_lengths = torch.tensor([seq_len] * batch_size, dtype=torch.long).to(device)
     padding_mask = torch.zeros(batch_size, seq_len, dtype=torch.bool).to(device)
-    dummy_text = ["normal"] * batch_size  # 固定文本
+    dummy_text = ["normal"] * batch_size  # Fixed text
 
-    # 为 torchinfo 和 calflops 包装模型，去掉字符串输入
+    # Wrap the model for torchinfo and calflops to avoid string inputs
     class WrappedModel(nn.Module):
         def __init__(self, model, padding_mask, text_input, lengths):
             super().__init__()
@@ -220,8 +220,8 @@ def calculate_model_complexity(model, input_shape, device, logger):
 
     wrapped_model = WrappedModel(model, padding_mask, dummy_text, dummy_lengths)
 
-    # 打印模型结构
-    # logger.info("模型结构:")
+    # Print the model architecture
+    # logger.info("Model architecture:")
     # summary_str = summary(
     #     wrapped_model,
     #     input_size=(batch_size, seq_len, feat_dim),
@@ -233,7 +233,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     # )
     # logger.info(summary_str)
 
-    # 参数量统计
+    # Count parameters
     total_params = sum(p.numel() for p in model.parameters())
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
@@ -241,7 +241,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info(f"可训练参数量: {trainable_params:,}")
     logger.info(f"模型大小: {total_params * 4 / 1024 / 1024:.2f} MB (假设 float32 每参数4字节)")
 
-    # FLOPs 计算
+    # Compute FLOPs
     flops = macs = flops_params = -1
     flops, macs, flops_params = calculate_flops(wrapped_model, input_shape)
     logger.info("FLOPs 计算结果：")
@@ -249,7 +249,7 @@ def calculate_model_complexity(model, input_shape, device, logger):
     logger.info(f"  MACs        : {macs}")
     logger.info(f"  FLOPs params: {flops_params}")
 
-    # 显存占用（如果使用 CUDA）
+    # GPU memory use when running on CUDA
     max_memory = None
     model.eval()
     with torch.no_grad():

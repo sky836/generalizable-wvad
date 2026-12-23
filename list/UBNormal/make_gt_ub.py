@@ -35,9 +35,9 @@ for idx in range(lists.shape[0]):
             for line in f:
                 items = line.strip().split(',')
                 
-                obj_id = int(float(items[0]))    # 用不到
-                begin  = int(float(items[1]))    # 开始帧
-                end    = int(float(items[2]))    # 结束帧
+                obj_id = int(float(items[0]))    # Unused
+                begin  = int(float(items[1]))    # Start frame
+                end    = int(float(items[2]))    # End frame
 
                 if begin >= 0 and end > begin and end <= lens:
                     gt_vec[begin:end] = 1.0

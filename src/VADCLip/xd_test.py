@@ -23,7 +23,7 @@ def test(model, testdataloader, maxlen, prompt_text, gt, gtsegments, gtlabels, d
 
     pred_by_event = {}
     gt_by_event = {}
-    gt_cursor = 0  # 当前在全局gt中的起点
+    gt_cursor = 0  # Current offset in the global ground truth
 
     with torch.no_grad():
         for i, item in enumerate(testdataloader):
@@ -58,16 +58,16 @@ def test(model, testdataloader, maxlen, prompt_text, gt, gtsegments, gtlabels, d
             prob2 = (1 - logits2[0:len_cur].softmax(dim=-1)[:, 0].squeeze(-1))
             prob1 = torch.sigmoid(logits1[0:len_cur].squeeze(-1))
 
-            # 从全局 gt 中取出当前视频的帧段
+            # Slice the global ground truth for the current video
             video_gt = gt[gt_cursor: gt_cursor + len_cur*16]
-            gt_cursor += len_cur*16  # 移动游标
+            gt_cursor += len_cur*16  # Advance the cursor
 
             # if event_count == 0 and len(np.unique(video_gt)) == 2:
             #     print(i) 
 
             prob1_repeat = np.repeat(prob1.detach().cpu().numpy(), 16)
 
-            # 存入分组
+            # Store the result in its group
             # if event_count not in pred_by_event:
             #     pred_by_event[event_count] = []
             #     gt_by_event[event_count] = []
@@ -108,11 +108,11 @@ def test(model, testdataloader, maxlen, prompt_text, gt, gtsegments, gtlabels, d
     # averageMAP = averageMAP/(i+1)
     # print('average MAP: {:.2f}'.format(averageMAP))
 
-    # 分 event_count 计算
+    # Compute metrics by event_count
     # for ec in sorted(pred_by_event.keys()):
     #     y_true = np.array(gt_by_event[ec])
     #     y_pred = np.array(pred_by_event[ec])
-    #     if len(np.unique(y_true)) < 2:  # 有时视频可能全为0，会导致AUC报错
+    #     if len(np.unique(y_true)) < 2:  # AUC is undefined for single-class videos
     #         continue
     #     ap = average_precision_score(y_true, y_pred)
     #     auc = roc_auc_score(y_true, y_pred)

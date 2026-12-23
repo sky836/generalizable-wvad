@@ -6,15 +6,15 @@ import torch
 
 from PIL import Image
 from transformers import BlipProcessor, BlipForConditionalGeneration
-# ======（推荐）限制线程，防止 OpenBLAS Warning ======
+# ====== Limit threads to avoid OpenBLAS warnings ======
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
 # ======================================================
 
-device = "cuda"   # BLIP 一般 CPU 即可
+device = "cuda"   # A CPU is usually sufficient for BLIP
 
-# 1. 加载 processor 和模型
+# 1. Load the processor and model
 processor = BlipProcessor.from_pretrained(
     "Salesforce/blip-image-captioning-base"
 )
@@ -24,16 +24,16 @@ model = BlipForConditionalGeneration.from_pretrained(
 
 model.eval()
 
-# 2. 读取图片
+# 2. Read the image
 image = Image.open("abuse_001_2.jpg").convert("RGB")
 
-# 3. 预处理
+# 3. Preprocess the image
 inputs = processor(
     images=image,
     return_tensors="pt"
 ).to(device)
 
-# 4. 生成 caption
+# 4. Generate a caption
 with torch.no_grad():
     out = model.generate(
         **inputs,
@@ -41,7 +41,7 @@ with torch.no_grad():
         num_beams=5
     )
 
-# 5. 解码
+# 5. Decode the caption
 caption = processor.decode(out[0], skip_special_tokens=True)
 
 print("Caption:", caption)

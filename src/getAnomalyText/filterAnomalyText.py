@@ -23,23 +23,23 @@ parser.add_argument('--min_count', default=100, type=int, help="minimum occurren
 parser.add_argument('--output_txt', default="filtered_anomaly_phrases.txt")
 args = parser.parse_args()
 
-# 数据集
+# Dataset
 UCF = UCFDataset(args.visual_length, args.ucf_train_list, True, None)
 UCF_loader = DataLoader(UCF, batch_size=args.batch_size, shuffle=False)
 XD = XDDataset(args.visual_length, args.xd_train_list, True, None)
 XD_loader = DataLoader(XD, batch_size=args.batch_size, shuffle=False)
 eps = 1e-6
 
-# 读取 txt 文件
+# Read the text file
 with open("src/getAnomalyText/AnomalyText.txt", "r", encoding="utf-8") as f:
     anomaly_text = f.read().splitlines()
 
-# CLIP 模型
+# CLIP model
 device = "npu:" if torch.npu.is_available() else "cpu"
 model, preprocess = clip.load("ViT-B/16", device)
 model.eval()
 
-# 提取文本特征
+# Extract text features
 with torch.no_grad():
     text_tokens = clip.tokenize(anomaly_text).to(device)
     # text_features = model.encode_token(text_tokens)
@@ -49,16 +49,16 @@ with torch.no_grad():
 
     text_features = text_features.half()  
 
-# 统计计数器
+# Frequency counter
 counter = Counter()
 
 begin_time = time.time()
 
-# 遍历视频特征（UCF + XD）
+# Iterate over UCF and XD video features
 def process_loader(loader):
     with torch.no_grad():
         for batch in loader:
-            # 视频特征 [B, T, D]
+            # Video features [B, T, D]
             video_features = batch[0].to(device)  # (B, T, D)
             video_features = video_features.reshape(-1, args.visual_length, 512).half()
             # print(video_features.shape)
@@ -66,12 +66,12 @@ def process_loader(loader):
             video_features = video_features.view(-1, D)  # [B*T, D]
             video_features = video_features / (video_features.norm(dim=-1, keepdim=True) + eps)
 
-            # 计算相似度 [B*T, N_text]
+            # Compute similarities [B*T, N_text]
             sim = (500 * video_features @ text_features.T).softmax(dim=-1)  # cosine similarity
-            max_sim, idx = sim.topk(10, dim=1)  # 每个帧找到最相似的文本
+            max_sim, idx = sim.topk(10, dim=1)  # Find the closest text match for each frame
             # print(sim.max())
 
-            # 只保留大于阈值的
+            # Keep only matches above the threshold
             for i, s in zip(idx.tolist(), max_sim.tolist()):
                 if s >= args.threshold:
                     phrase = anomaly_text[i]
@@ -80,10 +80,10 @@ def process_loader(loader):
 process_loader(UCF_loader)
 process_loader(XD_loader)
 
-# 筛选高频文本
+# Select frequent text matches
 filtered_phrases = [p for p, c in counter.items() if c >= args.min_count]
 
-# 保存到txt
+# Save to a text file
 with open(args.output_txt, "w", encoding="utf-8") as f:
     for p in filtered_phrases:
         f.write(p + "\n")

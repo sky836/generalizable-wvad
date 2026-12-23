@@ -7,7 +7,7 @@ os.environ["https_proxy"] = ""
 from huggingface_hub import snapshot_download
 
 
-# --- 开始下载 ---
+# --- Start the download ---
 max_retries = 50
 for i in range(max_retries):
     try:
@@ -20,8 +20,8 @@ for i in range(max_retries):
                 "*Before.Sunset.2004__#01-14-30_01-16-51_label_A.mp4*"
             ],
             local_dir="xd-violence-videos",
-            resume_download=False,   # 不用 Range
-            force_download=False,    # 已有 mp4 不重下
+            resume_download=False,   # Omit the Range header
+            force_download=False,    # Skip existing MP4 files
             max_workers=1
         )
         print("\n恭喜！数据集下载完成。")

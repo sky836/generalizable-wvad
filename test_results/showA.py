@@ -4,21 +4,21 @@ import torch
 import matplotlib.pyplot as plt
 import numpy as np
 
-# 读取张量
+# Load the tensor
 name = 'MOME_1attn_0_001alpha_seed2026_1e_2ba_1e_5diff_lr1e_4_ms0_5_1/A_matrix'
 tensor = torch.load(f"test_results/UCF/{name}/A.pt")
 
-# 如果是 GPU 张量，先转 CPU
+# Move GPU tensors to the CPU first
 tensor = tensor.cpu().numpy()
 
-# 可视化（比如显示成热力图）
+# Visualize the data, e.g., as a heatmap
 plt.figure(figsize=(16, 4)) 
 plt.imshow(tensor, cmap='viridis', aspect='auto')
 plt.colorbar()
 plt.savefig(f"test_results/UCF/{name}/A.svg", format="svg")
 # plt.savefig(f"test_results/UCF/{name}/A",  dpi=300)
 
-# # 保存为 CSV 文件
+# # Save as CSV
 np.savetxt(f"test_results/UCF/{name}/A.csv", tensor, delimiter=",")
 
 
@@ -27,18 +27,18 @@ np.savetxt(f"test_results/UCF/{name}/A.csv", tensor, delimiter=",")
 num_experts, num_prototypes = tensor.shape
 top_k = 30
 
-records = []             # 存带分数的
-index_matrix = []        # 存不带分数的二维矩阵
+records = []             # Save entries with scores
+index_matrix = []        # Save a two-dimensional matrix without scores
 
 for expert_id in range(num_experts):
     scores = tensor[expert_id]
-    # 找到Top-K索引（不完全排序）
+    # Find the top K indices without a full sort
     top_indices = np.argpartition(-scores, top_k)[:top_k]
-    # 再按分数从大到小排序
+    # Sort the selected entries by descending score
     top_indices = top_indices[np.argsort(-scores[top_indices])]
     top_scores = scores[top_indices]
     
-    # 保存带分数的
+    # Save results with scores
     for rank, (proto_id, score) in enumerate(zip(top_indices, top_scores), 1):
         records.append({
             "expert_id": expert_id,
@@ -47,14 +47,14 @@ for expert_id in range(num_experts):
             "score": score
         })
     
-    # 保存不带分数的（只要索引）
+    # Save only the indices
     index_matrix.append(top_indices)
 
-# 保存 CSV1：带分数
+# Save CSV 1 with scores
 df_scores = pd.DataFrame(records)
 df_scores.to_csv(f"test_results/UCF/{name}/top30_with_scores.csv", index=False)
 
-# 保存 CSV2：不带分数的二维矩阵
+# Save CSV 2 as a two-dimensional matrix without scores
 index_matrix = np.array(index_matrix)  # [num_experts, top_k]
 np.savetxt(f"test_results/UCF/{name}/top30_indices.csv", index_matrix, fmt="%d", delimiter=",")
 
